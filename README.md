@@ -21,7 +21,9 @@ npm run dev
 
 ## 배포 (Vercel + Neon)
 
-환경 변수 `TMDB_API_KEY`, `DATABASE_URL`, `APP_PASSWORD`를 설정합니다. 비밀번호가 없으면 배포된 앱은 열리지 않습니다.
+환경 변수 `TMDB_API_KEY`, `DATABASE_URL`, `APP_KEY`를 설정합니다. `APP_KEY`가 없으면 배포된 앱은 열리지 않습니다.
+
+앱은 비밀 링크(`https://주소/#키`)로 한 번 연 기기에서만 열립니다. `node scripts/new-link.mjs https://주소`가 키를 새로 만들어 Vercel에 넣고 링크를 `.data/link.txt`에 저장합니다. 다시 배포하면 새 링크가 쓰이고 전에 열어 둔 기기는 막힙니다.
 
 글꼴 Cinema 40s가 저장소에 없으므로, 글꼴까지 담으려면 글꼴이 있는 PC에서 `npx vercel deploy --prod`로 배포합니다. GitHub에 올려도 자동으로 배포되지 않게 `vercel.json`에 정해 두었습니다.
 
