@@ -23,7 +23,7 @@ npm run dev
 
 환경 변수 `TMDB_API_KEY`, `DATABASE_URL`, `APP_PASSWORD`를 설정합니다. 비밀번호가 없으면 배포된 앱은 열리지 않습니다.
 
-글꼴 Cinema 40s가 저장소에 없으므로, 글꼴까지 담으려면 글꼴이 있는 PC에서 `npx vercel deploy --prod`로 배포합니다.
+글꼴 Cinema 40s가 저장소에 없으므로, 글꼴까지 담으려면 글꼴이 있는 PC에서 `npx vercel deploy --prod`로 배포합니다. GitHub에 올려도 자동으로 배포되지 않게 `vercel.json`에 정해 두었습니다.
 
 ## 가져오기 형식
 
