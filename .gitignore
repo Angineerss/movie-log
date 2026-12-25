@@ -1,0 +1,17 @@
+node_modules
+.next
+.vercel
+.claude
+.env*
+!.env.example
+# 로컬 DB와 개인 별점 파일
+.data
+/*.csv
+/*.json
+!package.json
+!package-lock.json
+!tsconfig.json
+next-env.d.ts
+*.tsbuildinfo
+# 재배포 조건이 있는 글꼴. 배포할 때는 .vercelignore를 따라 함께 올라간다
+public/fonts/cinema-40s

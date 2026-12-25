@@ -1,0 +1,15 @@
+# Vercel CLI로 이 PC에서 배포할 때 쓴다. .gitignore와 달리 글꼴 Cinema 40s를 함께 올린다
+.git
+node_modules
+.next
+.vercel
+.claude
+.data
+.env*
+/*.csv
+/*.json
+!package.json
+!package-lock.json
+!tsconfig.json
+*.tsbuildinfo
+test
