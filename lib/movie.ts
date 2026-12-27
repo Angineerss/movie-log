@@ -24,6 +24,13 @@ export function cleanReview(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
+/** 달력에 있는 날짜(YYYY-MM-DD)인지 */
+export function isDay(value: unknown): value is string {
+  if (typeof value !== "string" || !/^(19|20)\d\d-\d\d-\d\d$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
 export function isRating(value: unknown): value is number {
   return typeof value === "number" && value >= 0 && value <= 5 && Number.isInteger(value * 2);
 }

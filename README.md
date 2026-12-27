@@ -4,6 +4,8 @@
 
 - 한국어나 영어 제목, 감독 이름으로 검색해 0.5점 단위로 별점을 매기고 한 줄 평 기록
 - 보고 싶은 영화를 담아두면 빈 검색 화면에서 기다리고, 별점을 매기면 기록으로 옮기기
+- 본 날짜를 남기고, 몇 해 전 오늘 본 영화 다시 걸기
+- 아직 안 본 영화는 한국에서 구독으로 볼 수 있는 곳 보기
 - 좋아한 영화 한 편을 날마다 크게 걸고, 기록은 좋아한 영화일수록 크게 걸린 스틸컷 몽타주로 보기
 - CSV·JSON 가져오기(기존 기록과 합치기)와 내보내기
 - 높게 평가한 영화, 감독, 장르에 같은 각본가의 영화, MovieLens 이용자들이 함께 좋아한 영화, Trakt의 연관작을 섞은 규칙 기반 추천 (AI 미사용). 마음에 들지 않는 추천은 하나씩 다른 영화로 바꾸기
@@ -48,6 +50,7 @@ CSV는 첫 줄에 열 이름이 있어야 하고, JSON은 영화 배열이거나
 | `director`, `release_year` | 선택 |
 | `rating` | 0~5, 0.5 단위. 빈칸은 별점 없음 |
 | `review` | 선택. 한 줄 평 |
+| `watched_on` | 선택. 본 날짜(2026-12-27) |
 | `tmdb_id` | 선택. 있으면 정확히 연결 |
 
 ## 출처
@@ -55,6 +58,8 @@ CSV는 첫 줄에 열 이름이 있어야 하고, JSON은 영화 배열이거나
 This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
 
 Movie log uses Trakt but is not endorsed or certified by Trakt.
+
+구독으로 볼 수 있는 곳은 TMDB가 제공하는 JustWatch의 정보입니다.
 
 추천에는 [MovieLens 32M](https://grouplens.org/datasets/movielens/32m/) 데이터를 씁니다. 미네소타대학교나 GroupLens가 이 앱을 보증하지 않으며, 데이터는 저장소에 넣지 않았습니다. 상업적으로 쓰려면 GroupLens의 허가가 필요합니다.
 F. Maxwell Harper and Joseph A. Konstan. 2015. The MovieLens Datasets: History and Context. ACM Transactions on Interactive Intelligent Systems (TiiS) 5, 4: 19:1–19:19. https://doi.org/10.1145/2827872

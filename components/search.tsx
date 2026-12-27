@@ -6,6 +6,7 @@ import type { MovieCard } from "@/lib/types";
 import { Film } from "./film";
 import { LampInput } from "./lamps";
 import { Glow, Poster } from "./poster";
+import { Streams } from "./streams";
 import { useOpenMovie } from "./use-open-movie";
 
 export function Search() {
@@ -70,7 +71,7 @@ export function Search() {
     setError("");
     update(movie.tmdbId, { rating });
     try {
-      update(movie.tmdbId, { recordId: await saveMovie(movie, { rating }) });
+      update(movie.tmdbId, await saveMovie(movie, { rating }));
     } catch (cause) {
       update(movie.tmdbId, { rating: movie.rating });
       setError(messageOf(cause, "Could not save."));
@@ -103,6 +104,7 @@ export function Search() {
             </button>
             <div>
               <h2>{movie.title}</h2>
+              {isBlank && movie.recordId === null && <Streams streams={movie.streams} />}
               <LampInput value={movie.rating} label={movie.title} onRate={(rating) => void rate(movie, rating)} />
             </div>
           </li>
@@ -116,7 +118,7 @@ export function Search() {
           onSave={(saved) => keep(selected, saved)}
           onDelete={() => {
             close();
-            update(selected.tmdbId, { recordId: null, rating: null, review: "" });
+            update(selected.tmdbId, { recordId: null, rating: null, review: "", watchedOn: null });
           }}
           onClose={close}
         />

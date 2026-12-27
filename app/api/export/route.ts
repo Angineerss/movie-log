@@ -11,6 +11,7 @@ export function GET(request: Request) {
       release_year: record.year,
       rating: record.rating,
       review: record.review,
+      watched_on: record.watchedOn,
       tmdb_id: record.tmdbId,
     }));
     const json = new URL(request.url).searchParams.get("format") === "json";

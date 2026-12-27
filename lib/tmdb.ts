@@ -1,6 +1,7 @@
 import { textKey } from "./movie.ts";
 import { type TmdbImage, byTrust, pickPoster, posterLanguages } from "./poster.ts";
 import type { Candidate } from "./recommend.ts";
+import type { Stream } from "./types.ts";
 
 type Person = { id: number; name: string };
 type Crew = Person & { job: string };
@@ -14,6 +15,7 @@ export type MovieDetails = Omit<Candidate, "genre_ids"> & {
   credits: { crew: Crew[] };
   recommendations: { results: Candidate[] };
   translations: { translations: { iso_639_1: string; data: { title: string } }[] };
+  "watch/providers": { results: { KR?: { flatrate?: { provider_name: string; logo_path: string; display_priority: number }[] } } };
 };
 
 export class TmdbError extends Error {}
@@ -62,7 +64,7 @@ export async function mapLimit<T, R>(list: T[], limit: number, run: (item: T) =>
 }
 
 export function getMovie(id: number): Promise<MovieDetails> {
-  return tmdb(`/movie/${id}`, { append_to_response: "credits,recommendations,translations" });
+  return tmdb(`/movie/${id}`, { append_to_response: "credits,recommendations,translations,watch/providers" });
 }
 
 /** TMDB에서 삭제된 영화 하나 때문에 전체 작업이 멈추지 않도록, 없으면 null을 돌려준다. */
@@ -103,6 +105,15 @@ function getPerson(id: number): Promise<PersonDetails> {
 export function koreanTitle(movie: MovieDetails): string {
   if (movie.original_language === "ko") return movie.original_title;
   return movie.translations.translations.find((t) => t.iso_639_1 === "ko" && t.data.title)?.data.title ?? movie.title;
+}
+
+/** 한국에서 구독으로 볼 수 있는 곳. TMDB가 JustWatch에서 받은 정보다. */
+export function streamsOf(movie: Pick<MovieDetails, "watch/providers">): Stream[] {
+  const found = [...(movie["watch/providers"].results.KR?.flatrate ?? [])].sort((a, b) => a.display_priority - b.display_priority);
+  // "Netflix Standard with Ads"처럼 같은 곳의 요금제는 따로 보여주지 않는다.
+  return found
+    .filter(({ provider_name: name }) => !found.some((other) => name.startsWith(`${other.provider_name} `)))
+    .map(({ provider_name, logo_path }) => ({ name: provider_name, logoPath: logo_path }));
 }
 
 export function directorOf(movie: MovieDetails): Crew | undefined {

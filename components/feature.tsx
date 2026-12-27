@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { yearsSince } from "@/lib/feature";
 import type { MovieCard } from "@/lib/types";
 import { Lamps } from "./lamps";
 import { imageUrl } from "./poster";
@@ -12,12 +13,13 @@ const FRAME_LINE = 16;
 
 let introPlayed = false;
 
-type Props = { movies: MovieCard[]; day: number; onOpen: (movie: MovieCard, pressed: Element) => void };
+/** start는 처음에 걸 영화의 자리다. */
+type Props = { movies: MovieCard[]; start: number; day: number; onOpen: (movie: MovieCard, pressed: Element) => void };
 
 /** 크게 걸리는 영화 한 편. 장면이나 아래 빛을 좌우로 밀면 다음 필름이 걸린다. */
-export function Feature({ movies, day, onOpen }: Props) {
+export function Feature({ movies, start: first, day, onOpen }: Props) {
   const last = movies.length - 1;
-  const [start] = useState(day % movies.length);
+  const [start] = useState(first);
   const [near, setNear] = useState(start);
   /** 제목과 별점에 불이 들어온 영화 */
   const [lit, setLit] = useState<number | null>(null);
@@ -93,6 +95,7 @@ export function Feature({ movies, day, onOpen }: Props) {
   useBrowserLayoutEffect(() => place(reel.current), [movies, near, reach]);
 
   const shown = movies[near] ?? movies[last];
+  const years = yearsSince(shown.watchedOn, day);
   const current = lit === null ? null : (movies[lit] ?? null);
 
   return (
@@ -124,8 +127,11 @@ export function Feature({ movies, day, onOpen }: Props) {
         <span className="grain" />
       </button>
       <div className="feature-title">{current && <TitleCard key={current.tmdbId} title={current.originalTitle} posterPath={current.posterPath} neon />}</div>
-      <div className="feature-credits" data-lit={current ? "" : undefined} aria-hidden={!current}>
-        <p>{[shown.director, shown.year].filter(Boolean).join(", ")}</p>
+      <div className="feature-credits" data-lit={current ? "" : undefined} data-anniversary={movies.some((movie) => yearsSince(movie.watchedOn, day) > 0) || undefined} aria-hidden={!current}>
+        <p>
+          {[shown.director, shown.year].filter(Boolean).join(", ")}
+          {years > 0 && <span>{years === 1 ? "A year" : `${years} years`} ago today</span>}
+        </p>
         <Lamps value={current ? current.rating : 0} />
       </div>
       {last > 0 && (

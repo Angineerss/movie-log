@@ -9,7 +9,9 @@ import { CloseIcon, TicketIcon, TrashIcon } from "./icons";
 import { LampInput } from "./lamps";
 import { currentOrigin, playOpening } from "./opening";
 import { imageUrl } from "./poster";
+import { Streams } from "./streams";
 import { TitleCard, loadColor, loadLayout } from "./title-card";
+import { Watched } from "./watched";
 
 type Props = {
   movie: MovieCard;
@@ -39,6 +41,7 @@ export function Film({ movie: initial, onChange, onSave, onDelete, onClose }: Pr
   const picture = useRef<HTMLImageElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const reviewSave = useRef(Promise.resolve(true));
+  const dateSave = useRef<Promise<unknown>>(Promise.resolve());
   const warnedReview = useRef<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const latest = useRef({ movie, review });
@@ -112,18 +115,22 @@ export function Film({ movie: initial, onChange, onSave, onDelete, onClose }: Pr
   }, [review, movie.recordId]);
 
   // 화면을 먼저 바꾸고, 저장에 실패하면 그 값만 되돌린다.
-  const save = async (change: { rating?: number; review?: string }) => {
-    const before = { rating: movie.rating, review: movie.review };
+  const save = async (change: { rating?: number; review?: string; watchedOn?: string | null }) => {
+    const { rating, review, watchedOn } = movie;
+    const before = { rating, review, watchedOn };
     setError("");
     setMovie((current) => ({ ...current, ...change }));
     try {
-      const recordId = await saveMovie(movie, change);
-      if ("review" in change) unsavedReviews.delete(recordId);
-      setMovie((current) => ({ ...current, recordId }));
-      onChange?.({ ...change, recordId });
+      const saved = await saveMovie(movie, change);
+      if ("review" in change) unsavedReviews.delete(saved.recordId);
+      setMovie((current) => ({ ...current, ...saved }));
+      onChange?.({ ...change, ...saved });
       return true;
     } catch (cause) {
-      setMovie((current) => ({ ...current, ...("rating" in change ? { rating: before.rating } : { review: before.review }) }));
+      setMovie((current) => ({
+        ...current,
+        ...("rating" in change ? { rating: before.rating } : "review" in change ? { review: before.review } : { watchedOn: before.watchedOn }),
+      }));
       setError(messageOf(cause, "Could not save."));
       return false;
     }
@@ -224,7 +231,15 @@ export function Film({ movie: initial, onChange, onSave, onDelete, onClose }: Pr
           )}
         </div>
 
-        <p className="credits">{[movie.director, movie.year].filter(Boolean).join(", ")}</p>
+        <div className="credits">
+          <p>{[movie.director, movie.year].filter(Boolean).join(", ")}</p>
+          {movie.recordId === null ? (
+            <Streams streams={movie.streams} />
+          ) : (
+            // 달력을 굴리면 값이 연달아 오므로, 마지막에 고른 날이 남게 차례로 저장한다.
+            <Watched value={movie.watchedOn ?? null} onPick={(watchedOn) => (dateSave.current = dateSave.current.then(() => save({ watchedOn })))} />
+          )}
+        </div>
         <div className="rate">
           <LampInput value={movie.rating} label={movie.title} onRate={(rating) => void save({ rating })} />
           {onSave && movie.recordId === null && movie.tmdbId !== null && (

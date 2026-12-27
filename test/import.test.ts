@@ -9,8 +9,8 @@ test("CSV: 빈 열과 빈 줄은 무시하고 따옴표 안 쉼표를 지킨다"
   );
   assert.deepEqual(invalid, []);
   assert.deepEqual(items, [
-    { tmdbId: null, title: "광해, 왕이 된 남자", director: "추창민", year: 2012, rating: 2.5, review: "" },
-    { tmdbId: null, title: "슈렉", director: "앤드류 애덤슨", year: 2001, rating: 0, review: "" },
+    { tmdbId: null, title: "광해, 왕이 된 남자", director: "추창민", year: 2012, rating: 2.5, review: "", watchedOn: null },
+    { tmdbId: null, title: "슈렉", director: "앤드류 애덤슨", year: 2001, rating: 0, review: "", watchedOn: null },
   ]);
 });
 
@@ -40,7 +40,7 @@ test("EUC-KR로 저장된 파일을 읽는다", () => {
 
 test("합치기: 새 영화, 빈 별점 채우기, 충돌, 동일을 나눈다", () => {
   const item = (title: string, rating: number | null, tmdbId: number | null = null) => ({
-    title, rating, tmdbId, director: "", year: 2000, review: "",
+    title, rating, tmdbId, director: "", year: 2000, review: "", watchedOn: null,
   });
   const plan = planImport(
     [{ id: 1, ...item("가", 5) }, { id: 2, ...item("나", null) }, { id: 3, ...item("다", 3) }, { id: 4, ...item("라", 2, 77) }],
@@ -53,7 +53,7 @@ test("합치기: 새 영화, 빈 별점 채우기, 충돌, 동일을 나눈다",
 });
 
 test("합치기: 0점도 별점이라 다른 별점과 충돌하고, 별점 없음은 0점으로 채운다", () => {
-  const item = (title: string, rating: number | null) => ({ title, rating, tmdbId: null, director: "", year: 2000, review: "" });
+  const item = (title: string, rating: number | null) => ({ title, rating, tmdbId: null, director: "", year: 2000, review: "", watchedOn: null });
   const plan = planImport(
     [{ id: 1, ...item("가", 0) }, { id: 2, ...item("나", 1.5) }, { id: 3, ...item("다", null) }],
     [item("가", 2), item("나", 0), item("다", 0)],
@@ -70,7 +70,7 @@ test("한 줄 평: 줄바꿈은 한 줄로 합치고, 쉼표와 따옴표를 지
 });
 
 test("합치기: 한 줄 평도 빈칸은 채우고, 서로 다르면 고르게 하고, 파일이 비었으면 그대로 둔다", () => {
-  const item = (title: string, rating: number | null, review: string) => ({ title, rating, review, tmdbId: null, director: "", year: 2000 });
+  const item = (title: string, rating: number | null, review: string) => ({ title, rating, review, tmdbId: null, director: "", year: 2000, watchedOn: null });
   const plan = planImport(
     [{ id: 1, ...item("가", 4, "") }, { id: 2, ...item("나", 4, "지금 평") }, { id: 3, ...item("다", 4, "지금 평") }, { id: 4, ...item("라", 4, "") }],
     [item("가", 4, "파일 평"), item("나", 4, "파일 평"), item("다", null, ""), item("라", 2, "파일 평")],
@@ -80,5 +80,22 @@ test("합치기: 한 줄 평도 빈칸은 채우고, 서로 다르면 고르게 
     { id: 2, current: { review: "지금 평" }, incoming: { review: "파일 평" } },
     { id: 4, current: { rating: 4 }, incoming: { rating: 2 } },
   ]);
+  assert.equal(plan.same, 1);
+});
+
+test("본 날짜: 엑셀이 바꾼 모양도 읽고, 달력에 없는 날은 따로 알린다", () => {
+  const { items, invalid } = parseFile("a.csv", "title,watched_on\nA,2026-12-27\nB,2026. 1. 5\nC,2026/3/14\nD,\nE,2026-02-30\nF,어제\n");
+  assert.deepEqual(items.map((i) => i.watchedOn), ["2026-12-27", "2026-01-05", "2026-03-14", null]);
+  assert.deepEqual(invalid, ["E", "F"]);
+});
+
+test("합치기: 본 날짜도 빈칸은 채우고, 서로 다르면 고르게 한다", () => {
+  const item = (title: string, watchedOn: string | null) => ({ title, watchedOn, rating: 4, review: "", tmdbId: null, director: "", year: 2000 });
+  const plan = planImport(
+    [{ id: 1, ...item("가", null) }, { id: 2, ...item("나", "2025-01-01") }, { id: 3, ...item("다", "2025-01-01") }],
+    [item("가", "2026-12-27"), item("나", "2026-12-27"), item("다", null)],
+  );
+  assert.deepEqual(plan.fill, [{ id: 1, title: "가", watchedOn: "2026-12-27" }]);
+  assert.deepEqual(plan.conflicts.map(({ current, incoming }) => [current, incoming]), [[{ watchedOn: "2025-01-01" }, { watchedOn: "2026-12-27" }]]);
   assert.equal(plan.same, 1);
 });

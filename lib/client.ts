@@ -27,17 +27,18 @@ export function takeRecordsChanged(): boolean {
   return changed;
 }
 
-/** 별점이나 한 줄 평을 저장하고 기록 번호를 돌려준다. */
+/** 바뀐 값을 저장하고 기록 번호를 돌려준다. 처음 기록했으면 서버가 정한 본 날짜도 함께 준다. */
 export async function saveMovie(
   movie: { recordId: number | null; tmdbId: number | null },
-  change: { rating?: number; review?: string },
-): Promise<number> {
+  change: { rating?: number; review?: string; watchedOn?: string | null },
+): Promise<{ recordId: number; watchedOn?: string | null }> {
   recordsChanged = true;
   if (movie.recordId === null) {
-    return (await api<{ id: number }>("/api/records", "PUT", { tmdbId: movie.tmdbId, ...change })).id;
+    const { id, watchedOn } = await api<{ id: number; watchedOn: string | null }>("/api/records", "PUT", { tmdbId: movie.tmdbId, ...change });
+    return { recordId: id, watchedOn };
   }
   await api(`/api/records/${movie.recordId}`, "PATCH", change);
-  return movie.recordId;
+  return { recordId: movie.recordId };
 }
 
 export async function deleteMovie(recordId: number): Promise<void> {

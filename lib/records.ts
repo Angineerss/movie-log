@@ -1,4 +1,5 @@
 import { query } from "./db.ts";
+import { dateOf, dayNumber } from "./feature.ts";
 import { type ImportItem, type ImportPlan, planImport } from "./import.ts";
 import { cardTitle, textKey } from "./movie.ts";
 import { loadNeighbors, rankNeighbors } from "./neighbors.ts";
@@ -6,7 +7,7 @@ import { type Suggestion, type Writer, mixPicks, rankRelated, rankWritten } from
 import { type Seed, rankCandidates, yearOf } from "./recommend.ts";
 import {
   type MovieDetails, directedMovies, directorOf, findByDirector, findMovies, findPoster, findStill, getMovie,
-  getMovieIfExists, koreanDirector, koreanTitle, mapLimit, writerIdsOf, writtenMovies,
+  getMovieIfExists, koreanDirector, koreanTitle, mapLimit, streamsOf, writerIdsOf, writtenMovies,
 } from "./tmdb.ts";
 import { relatedMovies } from "./trakt.ts";
 import type { MovieCard, MovieRecord } from "./types.ts";
@@ -14,7 +15,7 @@ import type { MovieCard, MovieRecord } from "./types.ts";
 const COLUMNS = `id, tmdb_id as "tmdbId", title, director, title_en as "titleEn",
   title_original as "titleOriginal", director_en as "directorEn", year, poster_path as "posterPath",
   still_path as "stillPath",
-  genre_ids as "genreIds", rating::float8 as rating, review`;
+  genre_ids as "genreIds", rating::float8 as rating, review, to_char(watched_on, 'YYYY-MM-DD') as "watchedOn"`;
 // TMDB 약관상 정보를 6개월 넘게 보관할 수 없어 그 전에 새로 받는다.
 const NEEDS_SYNC = `(tmdb_id is null and (match_tried_at is null or match_tried_at < now() - interval '30 days'))
   or (tmdb_id is not null and (title_en = '' or still_path is null or synced_at is null or synced_at < now() - interval '150 days'))`;
@@ -28,6 +29,7 @@ export async function listCards(): Promise<MovieCard[]> {
     recordId: record.id, tmdbId: record.tmdbId, title: record.titleEn || record.title,
     originalTitle: cardTitle(record.titleEn || record.title, record.titleOriginal), director: record.directorEn || record.director,
     year: record.year, posterPath: record.posterPath, stillPath: record.stillPath === null ? undefined : record.stillPath || null, rating: record.rating, review: record.review,
+    watchedOn: record.watchedOn,
   }));
 }
 
@@ -36,16 +38,17 @@ async function toCard(movie: MovieDetails): Promise<MovieCard> {
   return {
     recordId: null, tmdbId: movie.id, title: movie.title, originalTitle: cardTitle(movie.title, movie.original_title),
     director: directorOf(movie)?.name ?? "", year: yearOf(movie.release_date), posterPath: await findPoster(movie),
-    rating: null, review: "",
+    rating: null, review: "", streams: streamsOf(movie),
   };
 }
 
-/** 넘긴 값만 바꾼다. */
-export async function updateRecord(id: number, change: { rating?: number; review?: string }): Promise<boolean> {
+/** 넘긴 값만 바꾼다. 본 날짜는 null을 넘기면 지운다. */
+export async function updateRecord(id: number, change: { rating?: number; review?: string; watchedOn?: string | null }): Promise<boolean> {
   const updated = await query(
-    `update records set rating = coalesce($2::numeric, rating), review = coalesce($3::text, review), updated_at = now()
+    `update records set rating = coalesce($2::numeric, rating), review = coalesce($3::text, review),
+      watched_on = case when $4::boolean then $5::date else watched_on end, updated_at = now()
       where id = $1 returning id`,
-    [id, change.rating ?? null, change.review ?? null],
+    [id, change.rating ?? null, change.review ?? null, change.watchedOn !== undefined, change.watchedOn ?? null],
   );
   return updated.length > 0;
 }
@@ -71,13 +74,15 @@ async function link(record: MovieRecord, movie: MovieDetails): Promise<boolean> 
   return updated.length > 0;
 }
 
-/** 별점을 저장하고 기록 번호를 돌려준다. */
-export async function rateMovie(tmdbId: number, rating: number): Promise<number> {
-  const records = await listRecords();
+type Rated = { id: number; watchedOn: string | null };
+
+/** 별점을 저장하고 기록 번호와 본 날짜를 돌려준다. */
+export async function rateMovie(tmdbId: number, rating: number): Promise<Rated> {
+  const [records, saved] = await Promise.all([listRecords(), savedIds()]);
   const linked = records.find((record) => record.tmdbId === tmdbId);
   if (linked) {
     await updateRecord(linked.id, { rating });
-    return linked.id;
+    return { id: linked.id, watchedOn: linked.watchedOn };
   }
   const movie = await getMovie(tmdbId);
   // 파일에서 가져와 아직 연결되지 않은 같은 영화가 있으면 중복으로 만들지 않는다.
@@ -85,20 +90,22 @@ export async function rateMovie(tmdbId: number, rating: number): Promise<number>
   if (unlinked) {
     await link(unlinked, movie);
     await updateRecord(unlinked.id, { rating });
-    return unlinked.id;
+    return { id: unlinked.id, watchedOn: unlinked.watchedOn };
   }
-  const [{ id }] = await query<{ id: number }>(
+  // 담아둔 영화는 방금 본 것이다. 검색해서 매긴 영화는 예전에 봤을 수 있어 날짜를 비워 둔다.
+  const watchedOn = saved.includes(tmdbId) ? dateOf(dayNumber(Date.now())) : null;
+  const [rated] = await query<Rated>(
     `insert into records
-      (tmdb_id, title, director, title_en, title_original, director_en, year, rating, poster_path, genre_ids, synced_at)
-      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, now())
+      (tmdb_id, title, director, title_en, title_original, director_en, year, rating, poster_path, genre_ids, watched_on, synced_at)
+      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::date, now())
       on conflict (tmdb_id) do update set rating = excluded.rating, updated_at = now()
-      returning id`,
+      returning id, to_char(watched_on, 'YYYY-MM-DD') as "watchedOn"`,
     [
       movie.id, koreanTitle(movie), await koreanDirector(movie), movie.title, movie.original_title, directorOf(movie)?.name ?? "",
-      yearOf(movie.release_date), rating, await findPoster(movie), JSON.stringify(movie.genres.map((g) => g.id)),
+      yearOf(movie.release_date), rating, await findPoster(movie), JSON.stringify(movie.genres.map((g) => g.id)), watchedOn,
     ],
   );
-  return id;
+  return rated;
 }
 
 function isSameMovie(record: { title: string; year: number | null }, title: string, year: number | null): boolean {
@@ -123,7 +130,7 @@ export async function searchMovies(text: string): Promise<MovieCard[]> {
     const record = records.find((r) => r.tmdbId === id) ?? findUnlinked(records, movie);
     return {
       ...(await toCard(movie)), recordId: record?.id ?? null, rating: record?.rating ?? null, review: record?.review ?? "",
-      saved: saved.includes(id),
+      watchedOn: record?.watchedOn ?? null, saved: saved.includes(id),
     };
   });
 }
@@ -155,8 +162,8 @@ export async function importItems(
   const plan = planImport(await listRecords(), items);
   if (!apply) return plan;
 
-  // 한 영화의 별점은 고르고 한 줄 평은 채우는 경우처럼, 바뀌는 값이 둘이어도 영화마다 하나로 모은다.
-  const changes = new Map<number, { id: number; rating?: number; review?: string }>();
+  // 한 영화의 별점은 고르고 한 줄 평은 채우는 경우처럼, 바뀌는 값이 여럿이어도 영화마다 하나로 모은다.
+  const changes = new Map<number, { id: number; rating?: number; review?: string; watchedOn?: string }>();
   for (const { title, ...change } of plan.fill) changes.set(change.id, change);
   for (const { id, incoming } of plan.conflicts) {
     if (overwriteIds.includes(id)) changes.set(id, { ...changes.get(id), ...incoming, id });
@@ -164,12 +171,13 @@ export async function importItems(
   // 일부만 저장되는 일이 없도록 한 문장으로 처리한다.
   await query(
     `with changed as (
-      update records set rating = coalesce(c.rating, records.rating), review = coalesce(c.review, records.review), updated_at = now()
-      from jsonb_to_recordset($1::jsonb) as c(id int, rating numeric, review text) where records.id = c.id
+      update records set rating = coalesce(c.rating, records.rating), review = coalesce(c.review, records.review),
+        watched_on = coalesce(c."watchedOn", records.watched_on), updated_at = now()
+      from jsonb_to_recordset($1::jsonb) as c(id int, rating numeric, review text, "watchedOn" date) where records.id = c.id
     )
-    insert into records (tmdb_id, title, director, year, rating, review)
-      select "tmdbId", title, director, year, rating, review
-      from jsonb_to_recordset($2::jsonb) as i("tmdbId" int, title text, director text, year int, rating numeric, review text)
+    insert into records (tmdb_id, title, director, year, rating, review, watched_on)
+      select "tmdbId", title, director, year, rating, review, "watchedOn"
+      from jsonb_to_recordset($2::jsonb) as i("tmdbId" int, title text, director text, year int, rating numeric, review text, "watchedOn" date)
       on conflict (tmdb_id) do nothing`,
     [JSON.stringify([...changes.values()]), JSON.stringify(plan.create)],
   );

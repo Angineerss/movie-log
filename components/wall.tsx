@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { api, takeRecordsChanged } from "@/lib/client";
-import { pickFeatured } from "@/lib/feature";
+import { hangToday } from "@/lib/feature";
 import type { MovieCard } from "@/lib/types";
 import { Feature } from "./feature";
 import { Files } from "./files";
@@ -52,7 +52,7 @@ export function Wall({ movies: cards, day }: { movies: MovieCard[]; day: number 
     return [...byRating];
   }, [cards]);
 
-  const featured = useMemo(() => pickFeatured(cards), [cards]);
+  const { films: featured, start } = useMemo(() => hangToday(cards, day), [cards, day]);
   const selected = cards.find((card) => card.recordId === openId);
 
   return (
@@ -60,7 +60,7 @@ export function Wall({ movies: cards, day }: { movies: MovieCard[]; day: number 
       <h1 className="sr-only">My films</h1>
       {cards.length === 0 && <p className="empty">No films yet.</p>}
 
-      {featured.length > 0 && <Feature movies={featured} day={day} onOpen={(movie, pressed) => open(movie.recordId!, pressed)} />}
+      {featured.length > 0 && <Feature movies={featured} start={start} day={day} onOpen={(movie, pressed) => open(movie.recordId!, pressed)} />}
 
       {groups.map(([rating, movies]) => (
         <section className="shelf" key={rating ?? "none"}>
@@ -78,7 +78,7 @@ export function Wall({ movies: cards, day }: { movies: MovieCard[]; day: number 
       ))}
 
       <Files
-        posterPath={featured.length ? featured[day % featured.length].posterPath : null}
+        posterPath={featured[start]?.posterPath ?? null}
         onImported={() => {
           router.refresh();
           setSyncRound((round) => round + 1);

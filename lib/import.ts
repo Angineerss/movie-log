@@ -1,5 +1,5 @@
 import Papa from "papaparse";
-import { cleanReview, isRating, isReview, movieKey } from "./movie.ts";
+import { cleanReview, isDay, isRating, isReview, movieKey } from "./movie.ts";
 
 export type ImportItem = {
   tmdbId: number | null;
@@ -8,14 +8,15 @@ export type ImportItem = {
   year: number | null;
   rating: number | null;
   review: string;
+  watchedOn: string | null;
 };
 
 export type ParsedFile = { items: ImportItem[]; invalid: string[] };
 
 type Existing = ImportItem & { id: number; titleEn?: string };
 
-/** 별점과 한 줄 평 중 바뀌는 것만 담는다. */
-type Values = { rating?: number; review?: string };
+/** 별점, 한 줄 평, 본 날짜 중 바뀌는 것만 담는다. */
+type Values = { rating?: number; review?: string; watchedOn?: string };
 
 export type ImportPlan = {
   create: ImportItem[];
@@ -33,6 +34,7 @@ const FIELDS = {
   year: ["release_year", "year", "연도", "개봉연도"],
   rating: ["rating", "별점"],
   review: ["review", "한줄평", "한 줄 평", "comment"],
+  watchedOn: ["watched_on", "watched date", "본 날짜"],
 };
 
 /** 엑셀에서 저장한 한글 CSV는 UTF-8이 아닐 수 있다. */
@@ -95,7 +97,8 @@ function toItems(rows: unknown[]): ParsedFile {
     const ratingText = read(FIELDS.rating);
     const rating = ratingText === "" ? null : Number(ratingText);
     const review = cleanReview(read(FIELDS.review));
-    if ((rating !== null && !isRating(rating)) || (year !== null && !isYear(year)) || !isReview(review)) {
+    const watchedOn = readDay(read(FIELDS.watchedOn));
+    if ((rating !== null && !isRating(rating)) || (year !== null && !isYear(year)) || !isReview(review) || (watchedOn !== null && !isDay(watchedOn))) {
       invalid.push(title);
       continue;
     }
@@ -109,9 +112,16 @@ function toItems(rows: unknown[]): ParsedFile {
       year,
       rating,
       review,
+      watchedOn,
     });
   }
   return { items: [...items.values()], invalid };
+}
+
+/** 엑셀이 2026.12.27이나 2026/12/27로 바꿔 저장한 날짜도 읽는다. */
+function readDay(text: string): string | null {
+  const parts = text.match(/^(\d{4})[-./] ?(\d{1,2})[-./] ?(\d{1,2})(?!\d)/);
+  return parts ? [parts[1], parts[2].padStart(2, "0"), parts[3].padStart(2, "0")].join("-") : text || null;
 }
 
 function isYear(value: number): boolean {
@@ -128,6 +138,7 @@ export function isImportItem(value: unknown): value is ImportItem {
     (item.year === null || (typeof item.year === "number" && isYear(item.year))) &&
     (item.rating === null || isRating(item.rating)) &&
     isReview(item.review) &&
+    (item.watchedOn === null || isDay(item.watchedOn)) &&
     (item.tmdbId === null || (Number.isInteger(item.tmdbId) && (item.tmdbId as number) > 0))
   );
 }
@@ -161,6 +172,10 @@ export function planImport(existing: Existing[], items: ImportItem[]): ImportPla
     if (item.review && item.review !== match.review) {
       if (!match.review) fill.review = item.review;
       else [current.review, incoming.review] = [match.review, item.review];
+    }
+    if (item.watchedOn && item.watchedOn !== match.watchedOn) {
+      if (!match.watchedOn) fill.watchedOn = item.watchedOn;
+      else [current.watchedOn, incoming.watchedOn] = [match.watchedOn, item.watchedOn];
     }
     const fills = Object.keys(fill).length > 0;
     const conflicts = Object.keys(incoming).length > 0;

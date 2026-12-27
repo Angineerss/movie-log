@@ -19,6 +19,7 @@ const SCHEMA = [
   genre_ids jsonb not null default '[]',
   synced_at timestamptz,
   match_tried_at timestamptz,
+  watched_on date,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 )`,
@@ -27,6 +28,7 @@ const SCHEMA = [
     (column) => `alter table records add column if not exists ${column} text not null default ''`,
   ),
   "alter table records add column if not exists still_path text",
+  "alter table records add column if not exists watched_on date",
   // 추천에서 지운 영화는 다시 권하지 않는다.
   "create table if not exists dismissed (tmdb_id integer primary key, created_at timestamptz not null default now())",
   // 볼 영화. 번호만 두고 나머지는 TMDB에서 받는다.

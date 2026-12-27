@@ -15,7 +15,12 @@ export type MovieRecord = {
   genreIds: number[];
   rating: number | null;
   review: string;
+  /** 본 날짜(YYYY-MM-DD) */
+  watchedOn: string | null;
 };
+
+/** 구독으로 볼 수 있는 곳 */
+export type Stream = { name: string; logoPath: string };
 
 /** 화면에 보여주는 영화. 아직 기록하지 않았으면 recordId가 null이다. */
 export type MovieCard = {
@@ -31,6 +36,10 @@ export type MovieCard = {
   stillPath?: string | null;
   rating: number | null;
   review: string;
+  /** 본 날짜(YYYY-MM-DD) */
+  watchedOn?: string | null;
+  /** 한국에서 구독으로 볼 수 있는 곳. 아직 기록하지 않은 영화에만 있다. */
+  streams?: Stream[];
   /** 볼 영화로 담았는지 */
   saved?: boolean;
   /** 추천한 이유 */

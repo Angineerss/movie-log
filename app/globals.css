@@ -118,6 +118,8 @@ main { max-width: 1040px; margin: 0 auto; padding: calc(14px + env(safe-area-ins
 .feature-credits { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 48px; padding: 14px var(--side) 0; color: var(--muted); font: 300 15px/1.45 var(--serif); }
 .feature-credits p { opacity: 0; transition: opacity 0.25s; }
 .feature-credits[data-lit] p { opacity: 1; }
+.feature-credits[data-anniversary] { min-height: 58px; }
+.feature-credits p span { display: block; color: var(--lamp); }
 .feature .lamps { --bulb: 9px; --halo: 38px; flex: none; width: 100px; margin-right: -5px; }
 .feature [data-lit] .lamp:nth-child(2)::after { transition-delay: 0.07s; }
 .feature [data-lit] .lamp:nth-child(3)::after { transition-delay: 0.14s; }
@@ -245,7 +247,17 @@ textarea.subtitle:focus { background: linear-gradient(transparent, rgb(0 0 0 / 0
 /* 아직 쓰지 않은 자막 앞에서 커서가 천천히 깜빡인다. */
 .still:has(textarea:placeholder-shown:not(:focus))::after { content: ""; position: absolute; z-index: 1; bottom: calc(15px + 0.2em); left: calc(50% - 2.45em); width: 1.5px; height: 1.1em; background: var(--lamp); box-shadow: 0 0 4px #000; pointer-events: none; animation: caret 1.6s steps(1) infinite; }
 @keyframes caret { 50% { opacity: 0; } }
-.credits { padding: 20px 24px 0; color: var(--muted); font: 300 15px/1.45 var(--serif); }
+.credits { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 20px 24px 0; color: var(--muted); font: 300 15px/1.45 var(--serif); }
+.watched { position: relative; flex: none; color: var(--light); }
+.watched[data-empty] { color: rgb(243 238 230 / 0.5); }
+.watched .icon { display: block; width: 21px; height: 21px; }
+/* 글자보다 넓게 눌리고, 보이지 않아도 기기의 달력은 여기서 열린다. */
+.watched input { position: absolute; inset: -11px -12px; width: calc(100% + 24px); height: calc(100% + 22px); min-width: 44px; border: 0; padding: 0; opacity: 0; cursor: pointer; }
+.watched:has(:focus-visible) { outline: 2px solid var(--lamp); outline-offset: 5px; }
+.streams { flex: none; display: flex; gap: 8px; }
+.streams img { width: 28px; height: 28px; border-radius: 7px; }
+.results .streams { gap: 7px; margin-top: 7px; }
+.results .streams img { width: 22px; height: 22px; border-radius: 5px; }
 .rate { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 10px 14px 0 10px; }
 .film { --lamp-off: #a99d8b; --lamp-unrated: #857b6d; }
 .film .lamp-input { --bulb: 19px; --halo: 50px; width: 230px; height: 58px; }
