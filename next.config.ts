@@ -5,6 +5,7 @@ const config: NextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false },
   serverExternalPackages: ["@electric-sql/pglite"],
+  outputFileTracingIncludes: { "/api/recommendations": ["./data/neighbors.bin"] },
 };
 
 export default config;

@@ -9,6 +9,7 @@ export type MovieDetails = Omit<Candidate, "genre_ids"> & {
   original_title: string;
   genres: { id: number }[];
   origin_country: string[];
+  imdb_id: string | null;
   original_language: string;
   credits: { crew: Crew[] };
   recommendations: { results: Candidate[] };
@@ -106,6 +107,18 @@ export function koreanTitle(movie: MovieDetails): string {
 
 export function directorOf(movie: MovieDetails): Crew | undefined {
   return movie.credits.crew.find((member) => member.job === "Director");
+}
+
+const WRITING = ["Screenplay", "Writer"];
+
+export function writerIdsOf(movie: MovieDetails): number[] {
+  return [...new Set(movie.credits.crew.filter((member) => WRITING.includes(member.job)).map((member) => member.id))];
+}
+
+export async function writtenMovies(personId: number): Promise<Candidate[]> {
+  const { movie_credits } = await getPerson(personId);
+  // 한 영화에 Writer와 Screenplay로 두 번 오르기도 한다.
+  return [...new Map(movie_credits.crew.filter((movie) => WRITING.includes(movie.job)).map((movie) => [movie.id, movie])).values()];
 }
 
 export async function koreanDirector(movie: MovieDetails): Promise<string> {

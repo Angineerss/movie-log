@@ -66,6 +66,7 @@ export function Files({ posterPath, onImported }: { posterPath: string | null; o
       <div className="tmdb">
         <p>This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
         <img src="https://www.themoviedb.org/assets/v4/logos/v2/blue_long_2-9665a76b1ae401a510ec1e0ca40ddcb3b0cfe45f1d51b77a308fea0845885648.svg" alt="TMDB" loading="lazy" />
+        <p>Movie log uses Trakt but is not endorsed or certified by Trakt.</p>
       </div>
 
       {plan && file && (

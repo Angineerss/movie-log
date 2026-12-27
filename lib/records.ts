@@ -1,11 +1,14 @@
 import { query } from "./db.ts";
 import { type ImportItem, type ImportPlan, planImport } from "./import.ts";
 import { cardTitle, textKey } from "./movie.ts";
+import { loadNeighbors, rankNeighbors } from "./neighbors.ts";
+import { type Suggestion, type Writer, mixPicks, rankRelated, rankWritten } from "./picks.ts";
 import { type Seed, rankCandidates, yearOf } from "./recommend.ts";
 import {
   type MovieDetails, directedMovies, directorOf, findByDirector, findMovies, findPoster, findStill, getMovie,
-  getMovieIfExists, koreanDirector, koreanTitle, mapLimit,
+  getMovieIfExists, koreanDirector, koreanTitle, mapLimit, writerIdsOf, writtenMovies,
 } from "./tmdb.ts";
+import { relatedMovies } from "./trakt.ts";
 import type { MovieCard, MovieRecord } from "./types.ts";
 
 const COLUMNS = `id, tmdb_id as "tmdbId", title, director, title_en as "titleEn",
@@ -185,9 +188,21 @@ function average(values: number[]): number {
   return values.reduce((sum, value) => sum + value, 0) / (values.length || 1);
 }
 
-type Ranked = ReturnType<typeof rankCandidates>;
+// 추천 목록들을 섞기 전에 각각 이만큼 뽑는다.
+const POOL = 200;
 
-async function rankMovies(limit: number): Promise<{ records: MovieRecord[]; ranked: Ranked }> {
+type Liked = { title: string; rating: number; movie: MovieDetails };
+
+/** 좋아한 영화들의 각본가와, 그들이 쓴 영화 */
+async function writersOf(liked: Liked[]): Promise<Writer[]> {
+  const films = new Map<number, Writer["films"]>();
+  for (const { title, rating, movie } of liked) {
+    for (const id of writerIdsOf(movie)) films.set(id, [...(films.get(id) ?? []), { title, rating }]);
+  }
+  return mapLimit([...films], 8, async ([id, own]) => ({ films: own, written: await writtenMovies(id) }));
+}
+
+async function rankMovies(limit: number): Promise<{ records: MovieRecord[]; ranked: Suggestion[] }> {
   const isLiked = (r: MovieRecord) => r.rating !== null && r.rating >= 3.5;
   let records = await listRecords();
   if (records.some(isLiked) && !records.some((r) => isLiked(r) && r.tmdbId !== null)) {
@@ -195,29 +210,50 @@ async function rankMovies(limit: number): Promise<{ records: MovieRecord[]; rank
     await syncBatch();
     records = await listRecords();
   }
-  const liked = records.filter((r) => isLiked(r) && r.tmdbId !== null).slice(0, 25);
-  const usedDirectors = new Set<number>();
-  const seeds = await mapLimit(liked, 8, async (record): Promise<Seed> => {
+  const favorites = records.filter((r) => isLiked(r) && r.tmdbId !== null).slice(0, 50);
+  const found = await mapLimit(favorites, 8, async (record) => {
     const movie = await getMovieIfExists(record.tmdbId!);
-    const title = record.titleEn || record.title;
-    if (!movie) return { title, rating: record.rating!, similar: [], sameDirector: [], directorRating: 0 };
-    const director = directorOf(movie);
-    const directorRating = average(records.filter((r) => r.director === record.director).flatMap((r) => r.rating ?? []));
-    let sameDirector: Seed["sameDirector"] = [];
-    if (director && directorRating >= 3.5 && !usedDirectors.has(director.id)) {
-      usedDirectors.add(director.id);
-      sameDirector = (await directedMovies(director.id)).slice(0, 8);
-    }
-    return { title, rating: record.rating!, similar: movie.recommendations.results, sameDirector, directorRating };
+    return movie && { title: record.titleEn || record.title, rating: record.rating!, director: record.director, movie };
   });
-  const dismissed = (await query<{ id: number }>("select tmdb_id as id from dismissed")).map(({ id }) => id);
-  return { records, ranked: rankCandidates(records, seeds, new Date().toISOString().slice(0, 10), { limit, dismissed }) };
+  const liked = found.filter((film) => film !== null);
+  const usedDirectors = new Set<number>();
+  const [seeds, writers, related, neighbors, dismissed] = await Promise.all([
+    mapLimit(liked.slice(0, 25), 8, async ({ title, rating, director: name, movie }): Promise<Seed> => {
+      const director = directorOf(movie);
+      const directorRating = average(records.filter((r) => r.director === name).flatMap((r) => r.rating ?? []));
+      let sameDirector: Seed["sameDirector"] = [];
+      if (director && directorRating >= 3.5 && !usedDirectors.has(director.id)) {
+        usedDirectors.add(director.id);
+        sameDirector = (await directedMovies(director.id)).slice(0, 8);
+      }
+      return { title, rating, similar: movie.recommendations.results, sameDirector, directorRating };
+    }),
+    writersOf(liked),
+    mapLimit(liked, 8, async ({ title, rating, movie }) => ({ title, rating, related: await relatedMovies(movie.imdb_id) })),
+    loadNeighbors(),
+    query<{ id: number }>("select tmdb_id as id from dismissed").then((rows) => rows.map(({ id }) => id)),
+  ]);
+  const today = new Date().toISOString().slice(0, 10);
+  const seen = [...records.map((r) => r.tmdbId), ...dismissed];
+  const titled = records.map((r) => ({ ...r, title: r.titleEn || r.title }));
+  const ranked = mixPicks(
+    rankCandidates(records, seeds, today, { limit: POOL, dismissed }).map(({ movie, reason }) => ({ id: movie.id, reason })),
+    neighbors ? rankNeighbors(titled, neighbors, seen, POOL) : [],
+    rankWritten(writers, seen, today, POOL),
+    rankRelated(related, seen, today, POOL),
+  );
+  return { records, ranked: ranked.slice(0, limit) };
 }
 
 /** 이미 기록했거나 TMDB에서 사라진 영화면 null */
-async function toRecommendation(records: MovieRecord[], { movie, reason }: Ranked[number]): Promise<MovieCard | null> {
-  const details = await getMovieIfExists(movie.id);
+async function toRecommendation(records: MovieRecord[], { id, reason, year }: Suggestion): Promise<MovieCard | null> {
+  const details = await getMovieIfExists(id);
   if (!details || findUnlinked(records, details)) return null;
+  const released = yearOf(details.release_date);
+  // 같은 각본가가 먼저 만든 단편처럼, 본 영화와 제목이 같은 다른 판은 뺀다.
+  if (records.some((record) => isSameMovie({ title: record.titleEn, year: record.year }, details.title, released))) return null;
+  // MovieLens에는 TV 작품 번호도 섞여 있어, 같은 번호의 엉뚱한 영화가 나오면 뺀다.
+  if (year && Math.abs((released ?? 0) - year) > 2) return null;
   return { ...(await toCard(details)), stillPath: await findStill(details.id), reason };
 }
 
@@ -232,7 +268,7 @@ export async function replaceRecommendation(tmdbId: number, shown: number[]): Pr
   await query("insert into dismissed (tmdb_id) values ($1) on conflict do nothing", [tmdbId]);
   const { records, ranked } = await rankMovies(shown.length + 20);
   for (const candidate of ranked) {
-    const card = shown.includes(candidate.movie.id) ? null : await toRecommendation(records, candidate);
+    const card = shown.includes(candidate.id) ? null : await toRecommendation(records, candidate);
     if (card) return card;
   }
   return null;

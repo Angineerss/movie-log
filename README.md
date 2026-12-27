@@ -5,7 +5,7 @@
 - 한국어나 영어 제목, 감독 이름으로 검색해 0.5점 단위로 별점을 매기고 한 줄 평 기록
 - 좋아한 영화 한 편을 날마다 크게 걸고, 기록은 좋아한 영화일수록 크게 걸린 스틸컷 몽타주로 보기
 - CSV·JSON 가져오기(기존 기록과 합치기)와 내보내기
-- 높게 평가한 영화, 감독, 장르를 이용한 규칙 기반 추천 (AI 미사용). 마음에 들지 않는 추천은 하나씩 다른 영화로 바꾸기
+- 높게 평가한 영화, 감독, 장르에 같은 각본가의 영화, MovieLens 이용자들이 함께 좋아한 영화, Trakt의 연관작을 섞은 규칙 기반 추천 (AI 미사용). 마음에 들지 않는 추천은 하나씩 다른 영화로 바꾸기
 
 ## 실행
 
@@ -19,9 +19,17 @@ npm run dev
 
 로컬에서는 별도 DB 없이 `.data` 폴더에 저장됩니다.
 
+### 추천 데이터 (선택)
+
+[MovieLens 32M](https://grouplens.org/datasets/movielens/32m/)을 내려받아 `.data/movielens/ml-32m`에 풀고 한 번 실행하면 `data/neighbors.bin`이 생깁니다. 1분쯤 걸리고 메모리를 2GB 넘게 씁니다. 이 파일이 없으면 TMDB 정보만으로 추천합니다.
+
+```bash
+node scripts/build-neighbors.mjs
+```
+
 ## 배포 (Vercel + Neon)
 
-환경 변수 `TMDB_API_KEY`, `DATABASE_URL`, `APP_KEY`를 설정합니다. `APP_KEY`가 없으면 배포된 앱은 열리지 않습니다.
+환경 변수 `TMDB_API_KEY`, `DATABASE_URL`, `APP_KEY`를 설정합니다. `TRAKT_CLIENT_ID`는 선택입니다. `APP_KEY`가 없으면 배포된 앱은 열리지 않습니다.
 
 앱은 비밀 링크(`https://주소/#키`)로 한 번 연 기기에서만 열립니다. `node scripts/new-link.mjs https://주소`가 키를 새로 만들어 Vercel에 넣고 링크를 `.data/link.txt`에 저장합니다. 다시 배포하면 새 링크가 쓰이고 전에 열어 둔 기기는 막힙니다.
 
@@ -44,6 +52,11 @@ CSV는 첫 줄에 열 이름이 있어야 하고, JSON은 영화 배열이거나
 ## 출처
 
 This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
+
+Movie log uses Trakt but is not endorsed or certified by Trakt.
+
+추천에는 [MovieLens 32M](https://grouplens.org/datasets/movielens/32m/) 데이터를 씁니다. 미네소타대학교나 GroupLens가 이 앱을 보증하지 않으며, 데이터는 저장소에 넣지 않았습니다. 상업적으로 쓰려면 GroupLens의 허가가 필요합니다.
+F. Maxwell Harper and Joseph A. Konstan. 2015. The MovieLens Datasets: History and Context. ACM Transactions on Interactive Intelligent Systems (TiiS) 5, 4: 19:1–19:19. https://doi.org/10.1145/2827872
 
 검색창과 영화 제목에 쓴 글꼴 [Cinema 40s](https://galdinootten.com/)는 © Galdino Otten이며 개인 용도로만 무료입니다. 재배포 조건이 있어 이 저장소에는 넣지 않았습니다. 직접 내려받아 `public/fonts/cinema-40s/Cinema40s-Regular.ttf`에 두면 쓰이고, 없으면 기본 글꼴로 보입니다.
 
