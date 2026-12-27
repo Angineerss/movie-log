@@ -248,6 +248,10 @@ textarea.subtitle:focus { background: linear-gradient(transparent, rgb(0 0 0 / 0
 .still:has(textarea:placeholder-shown:not(:focus))::after { content: ""; position: absolute; z-index: 1; bottom: calc(15px + 0.2em); left: calc(50% - 2.45em); width: 1.5px; height: 1.1em; background: var(--lamp); box-shadow: 0 0 4px #000; pointer-events: none; animation: caret 1.6s steps(1) infinite; }
 @keyframes caret { 50% { opacity: 0; } }
 .credits { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 20px 24px 0; color: var(--muted); font: 300 15px/1.45 var(--serif); }
+/* 감독 이름을 누르면 그 감독의 영화를 찾는다. 글자보다 넓게 눌린다. */
+.credits a { position: relative; color: inherit; text-decoration: underline 1px rgb(243 238 230 / 0.26); text-underline-offset: 5px; transition: color 0.2s; -webkit-tap-highlight-color: transparent; }
+.credits a:hover { color: var(--light); }
+.credits a::before { content: ""; position: absolute; inset: -12px -8px; }
 .watched { position: relative; flex: none; color: var(--light); }
 .watched[data-empty] { color: rgb(243 238 230 / 0.5); }
 .watched .icon { display: block; width: 21px; height: 21px; }

@@ -1,17 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { api, loadSaved, loadStill, messageOf, saveMovie } from "@/lib/client";
 import type { MovieCard } from "@/lib/types";
 import { Film } from "./film";
 import { LampInput } from "./lamps";
 import { Glow, Poster } from "./poster";
 import { Streams } from "./streams";
-import { useOpenMovie } from "./use-open-movie";
+import { rememberQuery, useOpenMovie } from "./use-open-movie";
 
 export function Search() {
   const { openId, open, close } = useOpenMovie();
-  const [text, setText] = useState("");
+  const asked = useSearchParams().get("q") ?? "";
+  const [text, setText] = useState(asked);
+  /** 주소에 담긴 검색어. 직접 쓴 글이 아니라 감독 이름을 누르거나 뒤로 가서 바뀐 것을 가려낸다. */
+  const address = useRef(asked);
   const [movies, setMovies] = useState<MovieCard[] | null>(null);
   /** 담아둔 영화. 검색어가 없을 때 보여준다. */
   const [saved, setSaved] = useState<MovieCard[] | null>(null);
@@ -19,15 +23,29 @@ export function Search() {
   const [searching, setSearching] = useState(false);
 
   useEffect(() => {
+    if (asked === address.current) return;
+    address.current = asked;
+    setText(asked);
+    setMovies(null);
+  }, [asked]);
+
+  useEffect(() => {
     const query = text.trim();
+    const typed = query !== address.current;
+    const remember = () => {
+      address.current = query;
+      rememberQuery(query);
+    };
     setError("");
     setSearching(query !== "");
     if (!query) {
+      remember();
       setMovies(null);
       return;
     }
     const controller = new AbortController();
     const timer = setTimeout(async () => {
+      remember();
       try {
         const result = await api<{ movies: MovieCard[] }>(`/api/search?q=${encodeURIComponent(query)}`, "GET", undefined, controller.signal);
         setMovies(result.movies);
@@ -37,7 +55,7 @@ export function Search() {
         setError(messageOf(cause, "Could not search."));
       }
       if (!controller.signal.aborted) setSearching(false);
-    }, 350);
+    }, typed ? 350 : 0);
     return () => {
       clearTimeout(timer);
       controller.abort();

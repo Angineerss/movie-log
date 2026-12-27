@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { deleteMovie, loadStill, messageOf, saveForLater, saveMovie } from "@/lib/client";
 import { cleanReview } from "@/lib/movie";
@@ -232,7 +233,11 @@ export function Film({ movie: initial, onChange, onSave, onDelete, onClose }: Pr
         </div>
 
         <div className="credits">
-          <p>{[movie.director, movie.year].filter(Boolean).join(", ")}</p>
+          <p>
+            {movie.director && <Link href={`/search?q=${encodeURIComponent(movie.director)}`} aria-label={`Films by ${movie.director}`}>{movie.director}</Link>}
+            {movie.director && movie.year && ", "}
+            {movie.year}
+          </p>
           {movie.recordId === null ? (
             <Streams streams={movie.streams} />
           ) : (
