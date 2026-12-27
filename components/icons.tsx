@@ -40,6 +40,11 @@ export function CompassIcon({ className }: { className?: string }) {
   );
 }
 
+/** 영화표. 담아둔 영화면 CSS가 안을 채운다. */
+export function TicketIcon() {
+  return <Icon><path d="M3 7h18v3.2a1.9 1.9 0 0 0 0 3.6V17H3v-3.2a1.9 1.9 0 0 0 0-3.6z" /><path d="M15 9.4v.9M15 11.6v.9M15 13.8v.9" /></Icon>;
+}
+
 export function CloseIcon() {
   return <Icon><path d="M18 6 6 18M6 6l12 12" /></Icon>;
 }

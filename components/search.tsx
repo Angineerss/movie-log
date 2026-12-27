@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, loadStill, messageOf, saveMovie } from "@/lib/client";
+import { api, loadSaved, loadStill, messageOf, saveMovie } from "@/lib/client";
 import type { MovieCard } from "@/lib/types";
 import { Film } from "./film";
 import { LampInput } from "./lamps";
@@ -12,6 +12,8 @@ export function Search() {
   const { openId, open, close } = useOpenMovie();
   const [text, setText] = useState("");
   const [movies, setMovies] = useState<MovieCard[] | null>(null);
+  /** 담아둔 영화. 검색어가 없을 때 보여준다. */
+  const [saved, setSaved] = useState<MovieCard[] | null>(null);
   const [error, setError] = useState("");
   const [searching, setSearching] = useState(false);
 
@@ -41,8 +43,28 @@ export function Search() {
     };
   }, [text]);
 
-  const update = (tmdbId: number | null, change: Partial<MovieCard>) =>
-    setMovies((list) => list && list.map((movie) => (movie.tmdbId === tmdbId ? { ...movie, ...change } : movie)));
+  useEffect(() => {
+    let active = true;
+    loadSaved().then(
+      // 불러오는 사이에 담은 영화는 맨 앞에 둔다.
+      (loaded) => active && setSaved((added) => [...(added ?? []), ...loaded.filter(({ tmdbId }) => !added?.some((movie) => movie.tmdbId === tmdbId))]),
+      (cause) => active && setError(messageOf(cause, "Could not load saved films.")),
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const update = (tmdbId: number | null, change: Partial<MovieCard>) => {
+    const apply = (list: MovieCard[] | null) => list && list.map((movie) => (movie.tmdbId === tmdbId ? { ...movie, ...change } : movie));
+    setMovies(apply);
+    setSaved(apply);
+  };
+
+  const keep = (movie: MovieCard, saved: boolean) => {
+    update(movie.tmdbId, { saved });
+    if (saved) setSaved((list) => (list?.some(({ tmdbId }) => tmdbId === movie.tmdbId) ? list : [{ ...movie, saved }, ...(list ?? [])]));
+  };
 
   const rate = async (movie: MovieCard, rating: number) => {
     setError("");
@@ -55,7 +77,10 @@ export function Search() {
     }
   };
 
-  const selected = movies?.find((movie) => movie.tmdbId === openId);
+  const isBlank = text.trim() === "";
+  // 별점을 준 영화는 고쳐 매길 수 있게, 화면을 떠날 때까지 그 자리에 둔다.
+  const shown = isBlank ? saved?.filter((movie) => movie.saved) : movies;
+  const selected = [...(movies ?? []), ...(saved ?? [])].find((movie) => movie.tmdbId === openId);
 
   return (
     <main className="search">
@@ -65,8 +90,8 @@ export function Search() {
       </div>
       {error && <p className="error page-message" role="alert">{error}</p>}
       {movies?.length === 0 && <p className="empty">No films found.</p>}
-      <ul className="results">
-        {movies?.map((movie) => (
+      <ul key={isBlank ? "saved" : "found"} className={isBlank ? "results saved" : "results"} aria-label={isBlank ? "Saved for later" : undefined}>
+        {shown?.map((movie) => (
           <li key={movie.tmdbId}>
             <Glow posterPath={movie.posterPath} />
             <button
@@ -88,6 +113,7 @@ export function Search() {
           key={selected.tmdbId}
           movie={selected}
           onChange={(change) => update(selected.tmdbId, change)}
+          onSave={(saved) => keep(selected, saved)}
           onDelete={() => {
             close();
             update(selected.tmdbId, { recordId: null, rating: null, review: "" });

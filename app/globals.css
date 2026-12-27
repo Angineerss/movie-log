@@ -172,6 +172,7 @@ main { max-width: 1040px; margin: 0 auto; padding: calc(14px + env(safe-area-ins
 @keyframes searching { from { background-position: -70% 0; } to { background-position: 170% 0; } }
 .page-message { padding: 20px 6px; }
 .results { isolation: isolate; }
+.results.saved { animation: lights-out 0.7s; }
 .results li { position: relative; display: flex; gap: 24px; padding: 13px 6px; }
 .results li > button { flex: 0 0 92px; }
 .results li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
@@ -193,9 +194,11 @@ main { max-width: 1040px; margin: 0 auto; padding: calc(14px + env(safe-area-ins
 .deck-scene img { position: absolute; top: 0; left: -20%; width: 140%; height: 100%; object-fit: cover; animation: lights-out 0.6s; }
 /* 지운 영화는 불이 꺼지듯 사라지고, 같은 자리에 새 영화가 켜진다. */
 [data-leaving] .deck-card { opacity: 0; filter: brightness(0.2); }
-.deck-replace { position: absolute; z-index: 1; top: 4px; right: 4px; display: grid; place-items: center; width: 48px; height: 48px; color: rgb(243 238 230 / 0.7); filter: drop-shadow(0 0 5px rgb(0 0 0 / 0.8)); animation: lights-out 0.4s; }
-.deck-replace:hover { color: var(--light); }
-.deck-replace .icon { width: 22px; height: 22px; }
+.deck-actions { position: absolute; z-index: 1; top: 4px; right: 4px; display: flex; animation: lights-out 0.4s; }
+.deck-actions button { display: grid; place-items: center; width: 48px; height: 48px; color: rgb(243 238 230 / 0.7); filter: drop-shadow(0 0 5px rgb(0 0 0 / 0.8)); }
+.deck-actions button:hover { color: var(--light); }
+.deck-actions .icon { width: 22px; height: 22px; }
+.deck-actions .ticket .icon { width: 24px; height: 24px; }
 /* 방금 누른 X 바로 위에 잠깐 뜬다. */
 .undo { position: absolute; z-index: 1; top: calc(50% - var(--height) / 2 - 86px); right: calc(50% - var(--width) / 2); display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; color: var(--lamp); font: 300 15px/1 var(--serif); animation: undo 6s both; }
 .undo .icon { width: 19px; height: 19px; }
@@ -252,6 +255,13 @@ textarea.subtitle:focus { background: linear-gradient(transparent, rgb(0 0 0 / 0
 .delete:hover { color: var(--light); }
 .delete.confirming { padding: 0 17px 0 13px; background: var(--danger); color: #fff; font-weight: 600; }
 
+/* 영화표: 담으면 불이 켜진다 */
+.ticket { transition: color 0.2s; }
+.rate .ticket { display: grid; place-items: center; width: 48px; height: 48px; color: rgb(243 238 230 / 0.6); }
+.rate .ticket:hover { color: var(--light); }
+:is(.rate, .deck-actions) .ticket[aria-pressed="true"] { color: var(--lamp); filter: drop-shadow(0 0 9px rgb(255 231 189 / 0.75)); }
+.ticket[aria-pressed="true"] path:first-child { fill: rgb(255 231 189 / 0.28); }
+
 /* 넓은 화면에서는 제목을 왼쪽, 장면을 오른쪽에 놓고 아랫선을 맞춘다. */
 @media (min-width: 760px) and (min-aspect-ratio: 1 / 1) {
   .film-body { --side: clamp(36px, 5vw, 64px); display: grid; grid-template-columns: 500fr 588fr; column-gap: var(--side); align-content: safe center; max-width: 1280px; padding: 64px var(--side); }
@@ -262,7 +272,7 @@ textarea.subtitle:focus { background: linear-gradient(transparent, rgb(0 0 0 / 0
   .credits { padding: 28px 0 0; font-size: 18px; }
   .rate { padding: 12px 0 0; }
   .film .lamp-input { --bulb: 24px; --halo: 64px; width: 270px; margin-left: -15px; }
-  .delete { margin-right: -11px; }
+  .delete, .rate .ticket { margin-right: -11px; }
   .delete.confirming { margin-right: 0; }
 }
 

@@ -114,15 +114,39 @@ function findUnlinked(records: MovieRecord[], movie: MovieDetails): MovieRecord 
 }
 
 export async function searchMovies(text: string): Promise<MovieCard[]> {
-  const [directed, titled, records] = await Promise.all([findByDirector(text), findMovies(text), listRecords()]);
+  const [directed, titled, records, saved] = await Promise.all([findByDirector(text), findMovies(text), listRecords(), savedIds()]);
   const today = new Date().toISOString().slice(0, 10);
   const found = new Map([...directed.slice(0, 20), ...titled.slice(0, 20)].map((movie) => [movie.id, movie]));
   const released = [...found.values()].filter((movie) => movie.release_date && movie.release_date <= today);
   return mapLimit(released, 10, async ({ id }) => {
     const movie = await getMovie(id);
     const record = records.find((r) => r.tmdbId === id) ?? findUnlinked(records, movie);
-    return { ...(await toCard(movie)), recordId: record?.id ?? null, rating: record?.rating ?? null, review: record?.review ?? "" };
+    return {
+      ...(await toCard(movie)), recordId: record?.id ?? null, rating: record?.rating ?? null, review: record?.review ?? "",
+      saved: saved.includes(id),
+    };
   });
+}
+
+/** 담아둔 영화 번호. 최근에 담은 순서다. 기록한 영화는 빼고, 그 기록을 지우면 다시 나온다. */
+async function savedIds(): Promise<number[]> {
+  const rows = await query<{ id: number }>(
+    `select tmdb_id as id from saved where not exists (select 1 from records where records.tmdb_id = saved.tmdb_id)
+      order by created_at desc`,
+  );
+  return rows.map(({ id }) => id);
+}
+
+export async function listSaved(): Promise<MovieCard[]> {
+  const cards = await mapLimit(await savedIds(), 8, async (id) => {
+    const movie = await getMovieIfExists(id);
+    return movie && { ...(await toCard(movie)), saved: true };
+  });
+  return cards.filter((card) => card !== null);
+}
+
+export async function setSaved(tmdbId: number, saved: boolean): Promise<void> {
+  await query(saved ? "insert into saved (tmdb_id) values ($1) on conflict do nothing" : "delete from saved where tmdb_id = $1", [tmdbId]);
 }
 
 export async function importItems(
@@ -231,7 +255,8 @@ async function rankMovies(limit: number): Promise<{ records: MovieRecord[]; rank
     writersOf(liked),
     mapLimit(liked, 8, async ({ title, rating, movie }) => ({ title, rating, related: await relatedMovies(movie.imdb_id) })),
     loadNeighbors(),
-    query<{ id: number }>("select tmdb_id as id from dismissed").then((rows) => rows.map(({ id }) => id)),
+    // 담아둔 영화도 이미 골랐으니 다시 권하지 않는다.
+    query<{ id: number }>("select tmdb_id as id from dismissed union select tmdb_id from saved").then((rows) => rows.map(({ id }) => id)),
   ]);
   const today = new Date().toISOString().slice(0, 10);
   const seen = [...records.map((r) => r.tmdbId), ...dismissed];

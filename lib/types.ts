@@ -31,6 +31,8 @@ export type MovieCard = {
   stillPath?: string | null;
   rating: number | null;
   review: string;
+  /** 볼 영화로 담았는지 */
+  saved?: boolean;
   /** 추천한 이유 */
   reason?: string;
 };

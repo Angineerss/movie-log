@@ -1,10 +1,10 @@
 "use client";
 
 import { type WheelEvent, useEffect, useRef, useState } from "react";
-import { api, messageOf } from "@/lib/client";
+import { api, messageOf, saveForLater } from "@/lib/client";
 import type { MovieCard } from "@/lib/types";
 import { Film } from "./film";
-import { CloseIcon, ReelIcon, UndoIcon } from "./icons";
+import { CloseIcon, ReelIcon, TicketIcon, UndoIcon } from "./icons";
 import { imageUrl } from "./poster";
 import { TitleCard } from "./title-card";
 import { useOpenMovie } from "./use-open-movie";
@@ -87,6 +87,21 @@ export function Recommendations() {
       };
     }, "Could not bring this film back.");
 
+  const showSaved = (tmdbId: number | null, saved: boolean) =>
+    setMovies((list) => list && list.map((movie) => (movie.tmdbId === tmdbId ? { ...movie, saved } : movie)));
+
+  /** 담은 영화는 볼 때까지 검색 화면에 둔다. 여기서는 다음에 열 때 빠진다. */
+  const keep = async ({ tmdbId, saved }: MovieCard) => {
+    setError("");
+    showSaved(tmdbId, !saved);
+    try {
+      await saveForLater(tmdbId!, !saved);
+    } catch (cause) {
+      showSaved(tmdbId, saved ?? false);
+      setError(messageOf(cause, "Could not save."));
+    }
+  };
+
   const selected = openId === null ? null : [opened, ...(movies ?? [])].find((movie) => movie?.tmdbId === openId);
 
   return (
@@ -103,6 +118,7 @@ export function Recommendations() {
           leaving={leaving}
           restored={restored}
           onReplace={replace}
+          onKeep={(movie) => void keep(movie)}
           onOpen={(movie, pressed) => {
             setOpened(movie);
             open(movie.tmdbId!, pressed);
@@ -125,6 +141,7 @@ export function Recommendations() {
             setOpened((current) => current ?? selected);
             setMovies((list) => list && list.filter((movie) => movie.tmdbId !== selected.tmdbId));
           }}
+          onSave={(saved) => showSaved(selected.tmdbId, saved)}
           onClose={close}
         />
       )}
@@ -140,10 +157,11 @@ type DeckProps = {
   /** 방금 되돌린 영화. 그 자리로 돌아가 보여준다. */
   restored: MovieCard | null;
   onReplace: (movie: MovieCard) => void;
+  onKeep: (movie: MovieCard) => void;
   onOpen: (movie: MovieCard, pressed: Element) => void;
 };
 
-function Deck({ movies, leaving, restored, onReplace, onOpen }: DeckProps) {
+function Deck({ movies, leaving, restored, onReplace, onKeep, onOpen }: DeckProps) {
   const last = movies.length - 1;
   const [near, setNear] = useState(0);
   const cards = useRef<HTMLUListElement>(null);
@@ -221,14 +239,24 @@ function Deck({ movies, leaving, restored, onReplace, onOpen }: DeckProps) {
                 </span>
               </button>
               {index === near && !leaving.has(movie.tmdbId!) && (
-                <button
-                  className="deck-replace"
-                  onClick={() => !dragged.current && onReplace(movie)}
-                  aria-label={`Replace ${movie.title} with another film`}
-                  title="Another film"
-                >
-                  <CloseIcon />
-                </button>
+                <span className="deck-actions">
+                  <button
+                    className="ticket"
+                    aria-pressed={movie.saved ?? false}
+                    onClick={() => !dragged.current && onKeep(movie)}
+                    aria-label={`Save ${movie.title} for later`}
+                    title="Save for later"
+                  >
+                    <TicketIcon />
+                  </button>
+                  <button
+                    onClick={() => !dragged.current && onReplace(movie)}
+                    aria-label={`Replace ${movie.title} with another film`}
+                    title="Another film"
+                  >
+                    <CloseIcon />
+                  </button>
+                </span>
               )}
             </li>
           );

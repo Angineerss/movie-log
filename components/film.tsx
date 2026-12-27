@@ -1,11 +1,11 @@
 "use client";
 
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { deleteMovie, loadStill, messageOf, saveMovie } from "@/lib/client";
+import { deleteMovie, loadStill, messageOf, saveForLater, saveMovie } from "@/lib/client";
 import { cleanReview } from "@/lib/movie";
 import type { MovieCard } from "@/lib/types";
 import { Dialog } from "./dialog";
-import { CloseIcon, TrashIcon } from "./icons";
+import { CloseIcon, TicketIcon, TrashIcon } from "./icons";
 import { LampInput } from "./lamps";
 import { currentOrigin, playOpening } from "./opening";
 import { imageUrl } from "./poster";
@@ -15,6 +15,8 @@ type Props = {
   movie: MovieCard;
   /** 저장된 값만 넘긴다. */
   onChange?: (change: Partial<MovieCard>) => void;
+  /** 볼 영화로 담거나 뺐을 때. 실패하면 되돌린 값으로 한 번 더 부른다. */
+  onSave?: (saved: boolean) => void;
   onDelete?: () => void;
   onClose: () => void;
 };
@@ -23,7 +25,7 @@ type Props = {
 const unsavedReviews = new Map<number, string>();
 
 /** 영화 한 편의 타이틀 카드. 한 줄 평은 스틸컷 위의 자막이 된다. */
-export function Film({ movie: initial, onChange, onDelete, onClose }: Props) {
+export function Film({ movie: initial, onChange, onSave, onDelete, onClose }: Props) {
   const [movie, setMovie] = useState(initial);
   const [review, setReview] = useState(unsavedReviews.get(initial.recordId ?? 0) ?? initial.review);
   const [confirming, setConfirming] = useState(false);
@@ -127,6 +129,21 @@ export function Film({ movie: initial, onChange, onDelete, onClose }: Props) {
     }
   };
 
+  const keep = async (saved: boolean) => {
+    const show = (value: boolean) => {
+      setMovie((current) => ({ ...current, saved: value }));
+      onSave?.(value);
+    };
+    setError("");
+    show(saved);
+    try {
+      await saveForLater(movie.tmdbId!, saved);
+    } catch (cause) {
+      show(!saved);
+      setError(messageOf(cause, "Could not save."));
+    }
+  };
+
   const saveReview = () => {
     const text = cleanReview(review);
     if (movie.recordId !== null && text !== movie.review) {
@@ -210,6 +227,11 @@ export function Film({ movie: initial, onChange, onDelete, onClose }: Props) {
         <p className="credits">{[movie.director, movie.year].filter(Boolean).join(", ")}</p>
         <div className="rate">
           <LampInput value={movie.rating} label={movie.title} onRate={(rating) => void save({ rating })} />
+          {onSave && movie.recordId === null && movie.tmdbId !== null && (
+            <button className="ticket" aria-pressed={movie.saved ?? false} onClick={() => void keep(!movie.saved)} aria-label="Save for later" title="Save for later">
+              <TicketIcon />
+            </button>
+          )}
           {onDelete && movie.recordId !== null && (
             <button
               className={confirming ? "delete confirming" : "delete"}

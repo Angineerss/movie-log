@@ -29,6 +29,8 @@ const SCHEMA = [
   "alter table records add column if not exists still_path text",
   // 추천에서 지운 영화는 다시 권하지 않는다.
   "create table if not exists dismissed (tmdb_id integer primary key, created_at timestamptz not null default now())",
+  // 볼 영화. 번호만 두고 나머지는 TMDB에서 받는다.
+  "create table if not exists saved (tmdb_id integer primary key, created_at timestamptz not null default now())",
 ];
 
 async function connect(): Promise<Query> {

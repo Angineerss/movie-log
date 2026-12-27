@@ -1,3 +1,5 @@
+import type { MovieCard } from "./types";
+
 /** 화면에서 쓰는 API 호출. 실패하면 서버가 준 안내 문구로 오류를 던진다. */
 export async function api<T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path, {
@@ -41,6 +43,21 @@ export async function saveMovie(
 export async function deleteMovie(recordId: number): Promise<void> {
   recordsChanged = true;
   await api(`/api/records/${recordId}`, "DELETE");
+}
+
+let saving: Promise<unknown> = Promise.resolve();
+
+/** 볼 영화로 담거나 뺀다. 연달아 눌러도 마지막에 누른 대로 남게 차례로 보낸다. */
+export async function saveForLater(tmdbId: number, saved: boolean): Promise<void> {
+  const request = saving.then(() => api("/api/saved", saved ? "PUT" : "DELETE", { tmdbId }));
+  saving = request.catch(() => {});
+  await request;
+}
+
+/** 담아둔 영화. 방금 담은 영화가 빠지지 않게 저장이 끝난 뒤 불러온다. */
+export async function loadSaved(): Promise<MovieCard[]> {
+  await saving;
+  return (await api<{ movies: MovieCard[] }>("/api/saved")).movies;
 }
 
 const stills = new Map<number, Promise<string | null>>();
