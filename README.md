@@ -59,7 +59,7 @@ This application uses TMDB and the TMDB APIs but is not endorsed, certified, or 
 
 Movie log uses Trakt but is not endorsed or certified by Trakt.
 
-구독으로 볼 수 있는 곳은 TMDB가 제공하는 JustWatch의 정보입니다.
+볼 수 있는 곳은 TMDB가 제공하는 JustWatch의 정보입니다.
 
 추천에는 [MovieLens 32M](https://grouplens.org/datasets/movielens/32m/) 데이터를 씁니다. 미네소타대학교나 GroupLens가 이 앱을 보증하지 않으며, 데이터는 저장소에 넣지 않았습니다. 상업적으로 쓰려면 GroupLens의 허가가 필요합니다.
 F. Maxwell Harper and Joseph A. Konstan. 2015. The MovieLens Datasets: History and Context. ACM Transactions on Interactive Intelligent Systems (TiiS) 5, 4: 19:1–19:19. https://doi.org/10.1145/2827872

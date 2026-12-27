@@ -260,6 +260,7 @@ textarea.subtitle:focus { background: linear-gradient(transparent, rgb(0 0 0 / 0
 .watched:has(:focus-visible) { outline: 2px solid var(--lamp); outline-offset: 5px; }
 .streams { flex: none; display: flex; gap: 8px; }
 .streams img { width: 28px; height: 28px; border-radius: 7px; }
+.streams [data-paid] { opacity: 0.45; }
 .results .streams { gap: 7px; margin-top: 7px; }
 .results .streams img { width: 22px; height: 22px; border-radius: 5px; }
 .rate { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 10px 14px 0 10px; }

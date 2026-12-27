@@ -6,6 +6,7 @@ import type { Stream } from "./types.ts";
 type Person = { id: number; name: string };
 type Crew = Person & { job: string };
 type PersonDetails = Person & { also_known_as: string[]; movie_credits: { crew: (Candidate & { job: string })[] } };
+type Provider = { provider_name: string; logo_path: string; display_priority: number };
 export type MovieDetails = Omit<Candidate, "genre_ids"> & {
   original_title: string;
   genres: { id: number }[];
@@ -15,7 +16,7 @@ export type MovieDetails = Omit<Candidate, "genre_ids"> & {
   credits: { crew: Crew[] };
   recommendations: { results: Candidate[] };
   translations: { translations: { iso_639_1: string; data: { title: string } }[] };
-  "watch/providers": { results: { KR?: { flatrate?: { provider_name: string; logo_path: string; display_priority: number }[] } } };
+  "watch/providers": { results: { KR?: { flatrate?: Provider[]; rent?: Provider[]; buy?: Provider[] } } };
 };
 
 export class TmdbError extends Error {}
@@ -107,13 +108,17 @@ export function koreanTitle(movie: MovieDetails): string {
   return movie.translations.translations.find((t) => t.iso_639_1 === "ko" && t.data.title)?.data.title ?? movie.title;
 }
 
-/** 한국에서 구독으로 볼 수 있는 곳. TMDB가 JustWatch에서 받은 정보다. */
+/** 한국에서 구독으로 볼 수 있는 곳. 없으면 대여하거나 살 수 있는 곳을 준다. TMDB가 JustWatch에서 받은 정보다. */
 export function streamsOf(movie: Pick<MovieDetails, "watch/providers">): Stream[] {
-  const found = [...(movie["watch/providers"].results.KR?.flatrate ?? [])].sort((a, b) => a.display_priority - b.display_priority);
+  const { flatrate = [], rent = [], buy = [] } = movie["watch/providers"].results.KR ?? {};
+  const paid = flatrate.length === 0;
+  // 대여와 구매를 모두 하는 곳은 한 번만 보여준다.
+  const providers = paid ? [...new Map([...rent, ...buy].map((provider) => [provider.provider_name, provider])).values()] : [...flatrate];
+  const found = providers.sort((a, b) => a.display_priority - b.display_priority);
   // "Netflix Standard with Ads"처럼 같은 곳의 요금제는 따로 보여주지 않는다.
   return found
     .filter(({ provider_name: name }) => !found.some((other) => name.startsWith(`${other.provider_name} `)))
-    .map(({ provider_name, logo_path }) => ({ name: provider_name, logoPath: logo_path }));
+    .map(({ provider_name, logo_path }) => ({ name: provider_name, logoPath: logo_path, ...(paid && { paid }) }));
 }
 
 export function directorOf(movie: MovieDetails): Crew | undefined {
