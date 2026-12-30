@@ -99,3 +99,8 @@ test("합치기: 본 날짜도 빈칸은 채우고, 서로 다르면 고르게 �
   assert.deepEqual(plan.conflicts.map(({ current, incoming }) => [current, incoming]), [[{ watchedOn: "2025-01-01" }, { watchedOn: "2026-12-27" }]]);
   assert.equal(plan.same, 1);
 });
+
+test("내보낸 CSV의 Letterboxd 열 이름을 다시 읽는다", () => {
+  const { items } = parseFile("a.csv", "\uFEFFid,Title,Directors,Year,Rating,Review,WatchedDate,tmdbID\n1,대부,코폴라,1972,0,좋다,2026-12-27,238\n");
+  assert.deepEqual(items, [{ tmdbId: 238, title: "대부", director: "코폴라", year: 1972, rating: 0, review: "좋다", watchedOn: "2026-12-27" }]);
+});

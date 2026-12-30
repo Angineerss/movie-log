@@ -44,14 +44,17 @@ node scripts/build-neighbors.mjs
 
 CSV는 첫 줄에 열 이름이 있어야 하고, JSON은 영화 배열이거나 `movies` 배열을 담은 객체여야 합니다.
 
-| 열 | 설명 |
-|---|---|
-| `title` | 필수 |
-| `director`, `release_year` | 선택 |
-| `rating` | 0~5, 0.5 단위. 빈칸은 별점 없음 |
-| `review` | 선택. 한 줄 평 |
-| `watched_on` | 선택. 본 날짜(2026-12-27) |
-| `tmdb_id` | 선택. 있으면 정확히 연결 |
+내보낸 CSV는 [Letterboxd 가져오기](https://letterboxd.com/import/)에 맞춘 열 이름을 쓰고, JSON은 아래 이름을 씁니다. 가져올 때는 둘 다 읽습니다.
+
+| 열 | CSV로 내보낼 때 | 설명 |
+|---|---|---|
+| `title` | `Title` | 필수 |
+| `director` | `Directors` | 선택 |
+| `release_year` | `Year` | 선택 |
+| `rating` | `Rating` | 0~5, 0.5 단위. 빈칸은 별점 없음 |
+| `review` | `Review` | 선택. 한 줄 평 |
+| `watched_on` | `WatchedDate` | 선택. 본 날짜(2026-12-27) |
+| `tmdb_id` | `tmdbID` | 선택. 있으면 정확히 연결 |
 
 ## 출처
 

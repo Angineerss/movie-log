@@ -30,11 +30,11 @@ export type ImportPlan = {
 const FIELDS = {
   tmdbId: ["tmdb_id", "tmdbid"],
   title: ["title", "제목", "name"],
-  director: ["director", "감독"],
+  director: ["director", "directors", "감독"],
   year: ["release_year", "year", "연도", "개봉연도"],
   rating: ["rating", "별점"],
   review: ["review", "한줄평", "한 줄 평", "comment"],
-  watchedOn: ["watched_on", "watched date", "본 날짜"],
+  watchedOn: ["watched_on", "watcheddate", "watched date", "본 날짜"],
 };
 
 /** 엑셀에서 저장한 한글 CSV는 UTF-8이 아닐 수 있다. */
